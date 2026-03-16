@@ -1,0 +1,20 @@
+# ByLian Gadget - Terraform Providers
+# Standard: Version-Locked Hardening
+
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.20"
+    }
+  }
+
+  # RECOMMENDATION: Use remote state (S3/Terraform Cloud) for production
+  # backend "s3" { ... }
+}

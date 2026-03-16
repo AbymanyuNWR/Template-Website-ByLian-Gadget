@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bylian-unified-service-template
+  namespace: production
+  labels:
+    app: bylian-gadget
+    tier: microservice
+spec:
+  replicas: 3 # Standard Decacorn starting point
+  selector:
+    matchLabels:
+      service: api-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        service: api-service
+    spec:
+      containers:
+      - name: service-container
+        image: gcr.io/bylian-gadget/api-service:latest
+        ports:
+        - containerPort: 4000
+        envFrom:
+        - configMapRef:
+            name: bylian-global-config
+        - secretRef:
+            name: bylian-secrets
+        
+        # RESOURCE QUOTAS (Super Logic: Preventing noisy neighbors)
+        resources:
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+        
+        # HEALTH CHECKS (Standard ByLian Stability)
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 4000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 5
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bylian-unified-service-template
+  minReplicas: 3
+  maxReplicas: 50 # Ready for Harbolnas Tegal traffic peaks
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70

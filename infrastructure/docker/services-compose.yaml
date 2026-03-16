@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  notification-service:
+    build: 
+      context: ../../services/notification-service
+    environment:
+      - PORT=3007
+      - NODE_ENV=production
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3007/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  booking-service:
+    build: 
+      context: ../../services/booking-service
+    environment:
+      - PORT=3008
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+  analytics-service:
+    build: 
+      context: ../../services/analytics-service
+    environment:
+      - PORT=3009
+    resources:
+      limits:
+        memory: 1G

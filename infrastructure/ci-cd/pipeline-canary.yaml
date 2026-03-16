@@ -1,0 +1,35 @@
+# ByLian Gadget - Abyssal CI/CD (Step 1)
+# Flow: Build -> Test -> Canary -> Production
+
+name: Singularity Deployment Pipeline
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run Singularity Validator
+        run: npm run test:singularity
+
+  canary-rollout:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Canary (5% Traffic)
+        run: |
+          kubectl apply -f infrastructure/k8s/canary.yaml
+          sleep 300
+      - name: Health Metric Check
+        run: |
+          # Logic to check Error Rate < 0.1% via Analytics Service
+          curl -f http://analytics-service/api/stats | grep '"errorRate":0.0'
+      - name: Promote to 100%
+        if: success()
+        run: kubectl apply -f infrastructure/k8s/production.yaml
+      - name: Auto-Rollback
+        if: failure()
+        run: kubectl rollout undo deployment/bylian-app

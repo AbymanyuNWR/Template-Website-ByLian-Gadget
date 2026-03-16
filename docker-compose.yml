@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # INFRASTRUCTURE
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+
+  # BACKEND SERVICES
+  auth-service:
+    build: 
+      context: ./services/auth-service
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/bylian-auth
+      - REDIS_HOST=redis
+      - JWT_ACCESS_SECRET=bylian_access_secret_2026_unicorn_level
+      - JWT_REFRESH_SECRET=bylian_refresh_secret_2026_unicorn_level
+    ports:
+      - "4001:4001"
+    depends_on:
+      - mongodb
+      - redis
+
+  product-service:
+    build:
+      context: ./services/product-service
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/bylian-products
+      - ELASTICSEARCH_NODE=http://elasticsearch:9200
+    ports:
+      - "4002:4002"
+    depends_on:
+      - mongodb
+      - elasticsearch
+
+  order-service:
+    build:
+      context: ./services/order-service
+    environment:
+      - MONGO_URI=mongodb://mongodb:27017/bylian-orders
+      - STRIPE_SECRET_KEY=sk_test_placeholder
+    ports:
+      - "4003:4003"
+    depends_on:
+      - mongodb
+
+  # FRONTEND
+  web-app:
+    build:
+      context: ./apps/web
+    environment:
+      - NEXT_PUBLIC_API_URL=http://auth-service:4001/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - auth-service
+      - product-service
+
+volumes:
+  mongodb_data:
